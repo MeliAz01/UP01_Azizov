@@ -241,3 +241,69 @@ button:focus-visible,a:focus-visible {
     outline: 3px solid #f2b74c;
     outline-offset: 2px;
 }
+
+/* Просроченные выдачи: красная рамка, фон и статус. */
+.record.overdue {
+    background: #fff1f1;
+    border-color: #da7777;
+    border-left: 5px solid #b52e2e;
+}
+
+.status-overdue {
+    color: #a32121;
+    font-weight: bold;
+}
+
+.status-normal {
+    color: #385568;
+    font-weight: bold;
+}
+
+/* Формуляр читателя с историей выдач. */
+dialog.wide-dialog {
+    width: min(940px, calc(100% - 40px));
+}
+
+.reader-filter {
+    max-width: 260px;
+    margin: 18px 0;
+}
+
+.reader-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.reader-table th,
+.reader-table td {
+    text-align: left;
+    padding: 12px 10px;
+    border-bottom: 1px solid #dce5eb;
+    vertical-align: top;
+}
+
+.reader-table th {
+    background: #e8eff4;
+    color: #244b64;
+}
+
+.reader-table td small {
+    display: block;
+    color: #516675;
+    margin-top: 5px;
+}
+
+.reader-table tr.overdue {
+    background: #fff1f1;
+    color: #a32121;
+}
+
+.metric.overdue {
+    background: #fff1f1;
+    border-color: #da7777;
+}
+
+.metric.overdue strong {
+    color: #a32121;
+}

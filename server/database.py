@@ -5,15 +5,6 @@ from dotenv import load_dotenv
 load_dotenv()
 # PostgreSQL используется при заданном DATABASE_URL; SQLite — локальный демонстрационный режим.
 DATABASE_URL = os.getenv('DATABASE_URL', 'sqlite:///./library_demo.db')
-
-load_dotenv()
-
-DATABASE_URL = os.getenv("DATABASE_URL")
-
-if not DATABASE_URL:
-    raise ValueError("Переменная DATABASE_URL не задана в файле .env")
-
-
 engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 if engine.dialect.name == 'sqlite':
     @event.listens_for(engine, 'connect')

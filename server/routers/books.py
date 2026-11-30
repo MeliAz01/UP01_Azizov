@@ -17,8 +17,14 @@ def list_books(title: str | None = None, author: str | None = None,
     if author:
         stmt = stmt.where(Book.author.ilike(f"%{author}%"))
     if genre:
-        stmt = stmt.where(Book.genre.ilike(f"%{genre}%"))
+        stmt = stmt.where(Book.genre == genre)
     return db.scalars(stmt.order_by(Book.title)).all()
+
+@router.get("/genres", response_model=list[str])
+def list_genres(db: Session = Depends(get_db)):
+    # Список жанров берётся из всего каталога, а не из результатов поиска.
+    return db.scalars(select(Book.genre).distinct().order_by(Book.genre)).all()
+
 
 @router.get("/{book_id}", response_model=BookOut)
 def get_book(book_id: int, db: Session = Depends(get_db)):
@@ -46,7 +52,12 @@ def update_book(book_id: int, data: BookUpdate, db: Session = Depends(get_db)):
         raise HTTPException(404, "Книга не найдена")
     if data.available_copies > data.total_copies:
         raise HTTPException(422, "Доступно экземпляров больше, чем всего")
-    active = db.scalar(select(func.count()).select_from(BookLoan).where(BookLoan.book_id == book_id, BookLoan.return_date.is_(None)))
+    active = db.scalar(
+        select(func.count()).select_from(BookLoan).where(
+            BookLoan.book_id == book_id,
+            BookLoan.return_date.is_(None),
+        )
+    )
     if data.total_copies < active or data.available_copies != data.total_copies - active:
         raise HTTPException(422, "Доступный остаток должен учитывать незакрытые выдачи")
     for key, value in data.model_dump().items():
