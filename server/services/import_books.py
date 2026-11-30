@@ -1,48 +1,33 @@
 from openpyxl import load_workbook
 from sqlalchemy import select
-from sqlalchemy.orm import Session
 from ..models import Book
-
-EXPECTED_HEADERS = [
-    "title", "author", "genre", "publication_year",
-    "publisher", "isbn", "total_copies", "available_copies"
-]
-
-def import_books_xlsx(file_path: str, db: Session) -> dict:
+from ..schemas import BookCreate
+EXPECTED_HEADERS = ['title','author','genre','publication_year','publisher','isbn','total_copies','available_copies']
+def import_books_xlsx(file_path, db):
     wb = load_workbook(file_path, read_only=True, data_only=True)
-    ws = wb.active
-    headers = [str(c).strip() if c is not None else "" for c in next(ws.iter_rows(values_only=True))]
-    if headers[:len(EXPECTED_HEADERS)] != EXPECTED_HEADERS:
-        wb.close()
-        raise ValueError("Неверные заголовки XLSX. Ожидаются: " + ", ".join(EXPECTED_HEADERS))
-
-    added, errors = 0, []
-    for row_no, values in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
-        if not values or all(v is None for v in values):
-            continue
-        try:
-            values = list(values) + [None] * (8 - len(values))
-            title, author, genre, year, publisher, isbn, total, available = values[:8]
-            if not title or not author or not genre:
-                raise ValueError("Не заполнено название, автор или жанр")
-            total = int(total if total is not None else 1)
-            available = int(available if available is not None else total)
-            if total < 0 or available < 0 or available > total:
-                raise ValueError("Некорректное количество экземпляров")
-            if isbn and db.scalar(select(Book).where(Book.isbn == str(isbn))):
-                raise ValueError("ISBN уже существует")
-            db.add(Book(
-                title=str(title), author=str(author), genre=str(genre),
-                publication_year=int(year) if year is not None else None,
-                publisher=str(publisher) if publisher else None,
-                isbn=str(isbn) if isbn else None,
-                total_copies=total, available_copies=available
-            ))
-            db.flush()
-            added += 1
-        except Exception as exc:
-            db.rollback()
-            errors.append(f"Строка {row_no}: {exc}")
-    db.commit()
-    wb.close()
-    return {"added": added, "errors": errors}
+    try:
+        rows = wb.active.iter_rows(values_only=True)
+        headers = list(next(rows, ()))
+        if headers[:8] != EXPECTED_HEADERS: raise ValueError('Неверные заголовки XLSX')
+        added, errors = 0, []
+        for row_no, row in enumerate(rows, 2):
+            if all(v is None for v in row): continue
+            try:
+                data = dict(zip(EXPECTED_HEADERS, row))
+                for field in ('title','author','genre','publisher','isbn'):
+                    if data.get(field) is not None: data[field] = str(data[field])
+                if data.get('total_copies') is None: data['total_copies'] = 1
+                book = BookCreate(**data)
+                if book.available_copies != book.total_copies: raise ValueError('Новые экземпляры должны быть доступны')
+                # SAVEPOINT: ошибка одной строки не отменяет предыдущие вставки.
+                with db.begin_nested():
+                    if book.isbn and db.scalar(select(Book).where(Book.isbn == book.isbn)):
+                        raise ValueError('ISBN уже существует')
+                    db.add(Book(**book.model_dump()))
+                    db.flush()
+                added += 1
+            except Exception as exc:
+                errors.append(f'Строка {row_no}: {str(exc)[:240]}')
+        db.commit()
+        return {'added': added, 'errors': errors}
+    finally: wb.close()

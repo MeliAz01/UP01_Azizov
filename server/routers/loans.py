@@ -1,6 +1,6 @@
 from datetime import date
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Response
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models import Book, Reader, BookLoan
@@ -10,6 +10,8 @@ router = APIRouter(prefix="/api/book-loans", tags=["Выдачи"])
 
 @router.get("/", response_model=list[LoanOut])
 def list_loans(status: str | None = None, db: Session = Depends(get_db)):
+    db.execute(update(BookLoan).where(BookLoan.return_date.is_(None), BookLoan.due_date < date.today()).values(status="Просрочена"))
+    db.commit()
     stmt = select(BookLoan).order_by(BookLoan.loan_date.desc())
     if status:
         stmt = stmt.where(BookLoan.status == status)
@@ -17,7 +19,7 @@ def list_loans(status: str | None = None, db: Session = Depends(get_db)):
 
 @router.post("/", response_model=LoanOut, status_code=201)
 def create_loan(data: LoanCreate, db: Session = Depends(get_db)):
-    if data.due_date < data.loan_date:
+    if data.due_date < data.loan_date or data.loan_date > date.today():
         raise HTTPException(422, "Срок возврата не может быть раньше даты выдачи")
     try:
         book = db.scalar(
@@ -31,7 +33,7 @@ def create_loan(data: LoanCreate, db: Session = Depends(get_db)):
         if book.available_copies < 1:
             raise HTTPException(409, "Нет доступных экземпляров")
         book.available_copies -= 1
-        loan = BookLoan(**data.model_dump(), status="Активна")
+        loan = BookLoan(**data.model_dump(), status="Просрочена" if data.due_date < date.today() else "Активна")
         db.add(loan)
         db.commit()
         db.refresh(loan)
@@ -62,3 +64,23 @@ def return_loan(loan_id: int, db: Session = Depends(get_db)):
     except Exception:
         db.rollback()
         raise
+
+@router.get("/{loan_id}", response_model=LoanOut)
+def get_loan(loan_id: int, db: Session = Depends(get_db)):
+    loan = db.get(BookLoan, loan_id)
+    if loan is None: raise HTTPException(404, "Выдача не найдена")
+    if loan.return_date is None and loan.due_date < date.today():
+        loan.status = "Просрочена"
+        db.commit()
+    return loan
+
+@router.delete("/{loan_id}", status_code=204)
+def delete_loan(loan_id: int, db: Session = Depends(get_db)):
+    loan = db.scalar(select(BookLoan).where(BookLoan.loan_id == loan_id).with_for_update())
+    if loan is None: raise HTTPException(404, "Выдача не найдена")
+    if loan.return_date is None:
+        book = db.scalar(select(Book).where(Book.book_id == loan.book_id).with_for_update())
+        book.available_copies += 1
+    db.delete(loan)
+    db.commit()
+    return Response(status_code=204)

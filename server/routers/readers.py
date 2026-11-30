@@ -8,8 +8,10 @@ from ..schemas import ReaderCreate, ReaderUpdate, ReaderOut
 router = APIRouter(prefix="/api/readers", tags=["Читатели"])
 
 @router.get("/", response_model=list[ReaderOut])
-def list_readers(db: Session = Depends(get_db)):
-    return db.scalars(select(Reader).order_by(Reader.last_name, Reader.first_name)).all()
+def list_readers(q: str = "", db: Session = Depends(get_db)):
+    stmt = select(Reader).order_by(Reader.last_name, Reader.first_name)
+    if q: stmt = stmt.where(Reader.last_name.ilike(f"%{q}%") | Reader.card_number.ilike(f"%{q}%"))
+    return db.scalars(stmt).all()
 
 @router.get("/{reader_id}", response_model=ReaderOut)
 def get_reader(reader_id: int, db: Session = Depends(get_db)):
