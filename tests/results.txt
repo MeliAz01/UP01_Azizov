@@ -1,3 +1,13 @@
-.........                                                                [100%]
-9 passed in 1.02s
-Chromium: 390x844 list/card/form, record saved via mobile UI, no horizontal overflow — passed (HTML inline, fetch bridged to TestClient; direct navigation blocked by environment).
+collecting ... collected 8 items
+tests/test_api.py::test_book_schema PASSED                               [ 12%]
+tests/test_api.py::test_crud_search PASSED                               [ 25%]
+tests/test_api.py::test_duplicate PASSED                                 [ 37%]
+tests/test_api.py::test_loan_return PASSED                               [ 50%]
+tests/test_api.py::test_out_of_stock PASSED                              [ 62%]
+tests/test_api.py::test_dates_missing_and_delete PASSED                  [ 75%]
+tests/test_api.py::test_import PASSED                                    [ 87%]
+tests/test_api.py::test_reports PASSED                                   [100%]
+============================== 8 passed in 1.11s ===============================
+
+Desktop browser check passed: home, books, reports, import.
+Desktop browser check used Chromium with TestClient bridge. PostgreSQL was not tested.

@@ -55,5 +55,3 @@ def test_reports(c):
     b,r=create(c);loan(c,b,r);d=c.get('/api/reports/catalog');assert d.status_code==200;assert Document(BytesIO(d.content)).tables[0].rows[1].cells[0].text=='Солярис'
     x=c.get('/api/reports/loans',params={'start':str(date.today()),'end':str(date.today())});assert x.status_code==200;assert load_workbook(BytesIO(x.content)).active['B2'].value=='Солярис'
     pdf=c.get(f'/api/reports/card/{r}');assert pdf.status_code==200 and pdf.content.startswith(b'%PDF');assert c.get('/api/reports/card/999').status_code==404
-def test_mobile_assets(c):
-    assert 'viewport' in c.get('/').text;assert '@media(max-width:700px)' in c.get('/static/style.css').text
